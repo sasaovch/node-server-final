@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Список дел — вход</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f6f5ef; color: #182b25; font: 1rem/1.5 "Inter", system-ui, sans-serif; }
+  main { width: min(31rem, calc(100% - 2rem)); margin: clamp(3rem, 12vh, 8rem) auto; }
+  h1 { margin: 0 0 2rem; font: 600 clamp(2.6rem, 8vw, 4rem)/1.04 Georgia, serif; letter-spacing: -.04em; }
+  form { border-top: 2px solid #243d33; padding-top: 1.25rem; }
+  label, dt { display: block; font-weight: 600; }
+  input, button { font: inherit; border-radius: .4rem; padding: .65rem .9rem; }
+  input { width: 100%; margin: .4rem 0 1rem; border: 1px solid #728078; }
+  button { background: #235440; border: 0; color: white; cursor: pointer; }
+  button:disabled { opacity: .65; }
+  dl { border-left: 3px solid #397150; padding-left: 1rem; }
+  dd { margin: 0 0 .65rem; overflow-wrap: anywhere; }
+  [role=alert] { color: #923827; }
+</style>
+<main>
+  <h1>Список дел</h1>
+  <form id="entry">
+    <label for="token">Токен доступа</label>
+    <input id="token" type="password" autocomplete="off" required>
+    <button>Войти</button>
+  </form>
+  <p id="error" role="alert"></p>
+  <div aria-live="polite">
+    <dl id="author" hidden>
+      <dt>Логин Moodle</dt><dd id="login"></dd>
+      <dt>ФИО</dt><dd id="full-name"></dd>
+    </dl>
+  </div>
+</main>
+<script>
+  const form = document.querySelector('#entry');
+  const author = document.querySelector('#author');
+  const error = document.querySelector('#error');
+  const button = form.querySelector('button');
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    author.hidden = true;
+    error.textContent = '';
+    try {
+      const response = await fetch('/api/author/', {
+        headers: { Authorization: 'Bearer ' + form.querySelector('input').value }
+      });
+      if (!response.ok) {
+        error.textContent = response.status === 401 ? 'Проверьте токен доступа.' : 'Не удалось получить данные автора.';
+        return;
+      }
+      const data = await response.json();
+      document.querySelector('#login').textContent = data.login;
+      document.querySelector('#full-name').textContent = data.fullName;
+      author.hidden = false;
+    } catch {
+      error.textContent = 'Не удалось получить данные автора.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</html>
