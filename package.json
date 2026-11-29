@@ -2,10 +2,15 @@
   "name": "node-final-task",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=22.9.0" },
+  "engines": {
+    "node": ">=22.9.0"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test"
   },
-  "dependencies": { "express": "^5.2.1" }
+  "dependencies": {
+    "express": "^5.2.1",
+    "pg": "8.23.1"
+  }
 }

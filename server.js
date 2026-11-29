@@ -1,6 +1,8 @@
 const path = require('node:path');
 const express = require('express');
 
+const { taskRoutes } = require('./tasks');
+
 function createApp(env) {
   for (const name of ['AUTHOR_LOGIN', 'AUTHOR_FULL_NAME', 'API_TOKEN']) {
     if (!env[name]?.trim()) throw new Error('Missing configuration: ' + name);
@@ -18,6 +20,8 @@ function createApp(env) {
   app.get('/api/author/', (req, res) => {
     res.json({ login: env.AUTHOR_LOGIN, fullName: env.AUTHOR_FULL_NAME });
   });
+  app.use('/api/tasks', taskRoutes(env));
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Маршрут не найден.' }));
   app.use(express.static(path.join(__dirname, 'public')));
   return app;
 }

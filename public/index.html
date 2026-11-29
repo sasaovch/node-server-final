@@ -32,6 +32,23 @@
       <dt>ФИО</dt><dd id="full-name"></dd>
     </dl>
   </div>
+  <section id="tasks" hidden>
+    <form id="select-run">
+      <label for="run">Идентификатор прогона (runId)</label>
+      <input id="run" value="manual" pattern="[A-Za-z0-9_\-]{1,64}" required>
+      <button>Показать дела</button>
+    </form>
+    <form id="create-task">
+      <label for="title">Название дела</label>
+      <input id="title" required>
+      <button>Добавить дело</button>
+    </form>
+    <p id="create-error" role="alert"></p>
+    <h2 id="list-heading">Дела</h2>
+    <ul id="list" aria-labelledby="list-heading"></ul>
+    <p id="list-error" role="alert"></p>
+    <p id="list-status" role="status"></p>
+  </section>
 </main>
 <script>
   const form = document.querySelector('#entry');
@@ -39,15 +56,101 @@
   const error = document.querySelector('#error');
   const button = form.querySelector('button');
 
+  const tasks = document.querySelector('#tasks');
+  const run = document.querySelector('#run');
+  const title = document.querySelector('#title');
+  const list = document.querySelector('#list');
+  const status = document.querySelector('#list-status');
+  let token = '';
+  let generation = 0;
+  let session = 0;
+  let titleVersion = 0;
+  const listError = document.querySelector('#list-error');
+  const createError = document.querySelector('#create-error');
+  title.addEventListener('input', () => { titleVersion++; });
+
+  async function request(url, options = {}) {
+    const response = await fetch(url, {
+      ...options, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    return data;
+  }
+
+  function clearList() {
+    generation++;
+    listError.textContent = '';
+    list.replaceChildren();
+    status.textContent = '';
+    document.querySelector('#list-heading').textContent = 'Дела';
+  }
+
+  async function showList() {
+    clearList();
+    const version = generation;
+    const runId = run.value;
+    try {
+      const items = await request('/api/tasks/?runId=' + encodeURIComponent(runId));
+      if (version !== generation) return;
+      document.querySelector('#list-heading').textContent = 'Дела прогона ' + runId;
+      for (const task of items) {
+        const item = document.createElement('li');
+        item.textContent = task.title;
+        list.append(item);
+      }
+      status.textContent = items.length ? '' : 'В этом прогоне пока нет дел.';
+    } catch (err) {
+      if (version === generation) listError.textContent = err.message;
+    }
+  }
+
+  run.addEventListener('input', () => {
+    createError.textContent = '';
+    clearList();
+  });
+  document.querySelector('#select-run').addEventListener('submit', event => {
+    event.preventDefault();
+    showList();
+  });
+  document.querySelector('#create-task').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!run.reportValidity()) return;
+    const submit = event.currentTarget.querySelector('button');
+    if (submit.disabled) return;
+    const submittedTitle = title.value;
+    const submittedVersion = titleVersion;
+    const submittedRun = run.value;
+    const submittedSession = session;
+    submit.disabled = true;
+    createError.textContent = '';
+    try {
+      await request('/api/tasks/', { method: 'POST', body: JSON.stringify({ title: submittedTitle, runId: submittedRun }) });
+      if (session !== submittedSession || run.value !== submittedRun) return;
+      if (titleVersion === submittedVersion) title.value = '';
+      await showList();
+    } catch (err) {
+      if (session === submittedSession && run.value === submittedRun) createError.textContent = err.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (button.disabled) return;
     button.disabled = true;
+    session++;
+    createError.textContent = '';
     author.hidden = true;
+    tasks.hidden = true;
+    token = '';
+    clearList();
     error.textContent = '';
     try {
+      const enteredToken = form.querySelector('input').value;
       const response = await fetch('/api/author/', {
-        headers: { Authorization: 'Bearer ' + form.querySelector('input').value }
+        headers: { Authorization: 'Bearer ' + enteredToken }
       });
       if (!response.ok) {
         error.textContent = response.status === 401 ? 'Проверьте токен доступа.' : 'Не удалось получить данные автора.';
@@ -57,6 +160,9 @@
       document.querySelector('#login').textContent = data.login;
       document.querySelector('#full-name').textContent = data.fullName;
       author.hidden = false;
+      token = enteredToken;
+      tasks.hidden = false;
+      await showList();
     } catch {
       error.textContent = 'Не удалось получить данные автора.';
     } finally {
